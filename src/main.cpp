@@ -1,7 +1,4 @@
 #include <iostream>
-#include <cstdlib>
-#include <string>
-#include <cstring>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -53,8 +50,18 @@ int main(int argc, char **argv) {
   
   std::cout << "Waiting for a client to connect...\n";
   
-  accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+  int client_sock = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+
+  if(client_sock < 0)
+  {
+    std::cerr << "accept failed" << std::endl;
+  }
+
   std::cout << "Client connected\n";
+
+  std::string response = "HTTP/1.1 200 OK\r\n\r\n";
+
+  write(client_sock, response.c_str(), response.size());
   
   close(server_fd);
 
