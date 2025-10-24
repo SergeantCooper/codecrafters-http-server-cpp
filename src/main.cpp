@@ -83,6 +83,8 @@ int main(int argc, char **argv) {
             std::string requestBody;
             if(prev < bytes_read)
                 requestBody = std::move(request.substr(prev));
+            requestData.push_back(std::move(requestBody));
+
             std::string requestLine = requestData[0];
             size_t pos = requestLine.find(" ");
             std::string url = requestLine.substr(pos+1, requestLine.find(" ", pos + 1) - (pos + 1));
@@ -91,23 +93,30 @@ int main(int argc, char **argv) {
 
             if(url == "/")
                 response = "HTTP/1.1 200 OK\r\n\r\n";
+            else if(url.find("echo") != std::string::npos)
+            {
+                std::string urlStr = url.substr(url.rfind("/") + 1);
+
+                response = std::format("HTTP/1.1 200 OK\r\n"
+                                       "Content-Type: text/plain\r\n"
+                                       "Content-Length: {}\r\n"
+                                       "\r\n"
+                                       "{}", urlStr.size(), urlStr);
+            }
+            else if(url == "/user-agent")
+            {
+                std::string userAgent = requestData[2];
+                userAgent = userAgent.substr(userAgent.find(" ") + 1);
+
+                response = std::format("HTTP/1.1 200 OK\r\n"
+                                       "Content-Type: text/plain\r\n"
+                                       "Content-Length: {}\r\n"
+                                       "\r\n"
+                                       "{}", userAgent.size(), userAgent);
+            }
             else
             {
-                if(url.find("echo") != std::string::npos)
-                {
-                    std::string urlStr = url.substr(url.rfind("/") + 1);
-
-                    response = std::format("HTTP/1.1 200 OK\r\n"
-                                                       "Content-Type: text/plain\r\n"
-                                                       "Content-Length: {}\r\n"
-                                                       "\r\n"
-                                                       "{}", urlStr.size(), urlStr);
-
-                }
-                else
-                {
-                    response = "HTTP/1.1 404 Not Found\r\n\r\n";
-                }
+                response = "HTTP/1.1 404 Not Found\r\n\r\n";
             }
             write(client_fd, response.data(), response.size());
         }
