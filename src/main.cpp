@@ -87,10 +87,29 @@ int main(int argc, char **argv) {
             size_t pos = requestLine.find(" ");
             std::string url = requestLine.substr(pos+1, requestLine.find(" ", pos + 1) - (pos + 1));
 
+            std::string response;
+
             if(url == "/")
-                write(client_fd, "HTTP/1.1 200 OK\r\n\r\n", std::strlen("HTTP/1.1 200 OK\r\n\r\n"));
+                response = "HTTP/1.1 200 OK\r\n\r\n";
             else
-                write(client_fd, "HTTP/1.1 404 Not Found\r\n\r\n", std::strlen("HTTP/1.1 404 Not Found\r\n\r\n"));
+            {
+                if(url.find("echo") != std::string::npos)
+                {
+                    std::string urlStr = url.substr(url.rfind("/") + 1);
+
+                    response = std::format("HTTP/1.1 200 OK\r\n"
+                                                       "Content-Type: text/plain\r\n"
+                                                       "Content-Length: {}\r\n"
+                                                       "\r\n"
+                                                       "{}", urlStr.size(), urlStr);
+
+                }
+                else
+                {
+                    response = "HTTP/1.1 404 Not Found\r\n\r\n";
+                }
+            }
+            write(client_fd, response.data(), response.size());
         }
 
         close(client_fd);
