@@ -67,7 +67,12 @@ int main(int argc, char **argv) {
         }
 
         std::thread([client_fd]() {
-            handleRequest(client_fd);
+            while(true)
+            {
+                bool keepAlive = handleRequest(client_fd);
+                if(!keepAlive)
+                    break;
+            }
             close(client_fd);
         }).detach();
     }

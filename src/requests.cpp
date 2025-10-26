@@ -51,21 +51,25 @@ static int compressZlib(const std::vector<byte> &source, std::vector<byte> &dest
     return Z_OK;
 }
 
-void handleRequest(const int client_fd)
+bool handleRequest(const int client_fd)
 {
     std::string request;
     request.resize(4096);
 
     int bytes_read = recv(client_fd, request.data(), request.size()-1, 0);
 
-    if(bytes_read > 0)
+    if (bytes_read <= 0)
     {
-        request[bytes_read] = 0;
-        HTTPRequest http_request = HTTPRequest().parse(request);
-        std::string response = "HTTP/1.1 404 Not Found\r\n\r\n";
-        handleEndpoints(http_request, response);
-        write(client_fd, response.data(), response.size());
+        return false;
     }
+
+    request[bytes_read] = 0;
+    HTTPRequest http_request = HTTPRequest().parse(request);
+    std::string response = "HTTP/1.1 404 Not Found\r\n\r\n";
+    handleEndpoints(http_request, response);
+    write(client_fd, response.data(), response.size());
+
+    return true;
 }
 
 void handleEndpoints(const HTTPRequest& request , std::string& response)

@@ -21,5 +21,5 @@ struct HTTPRequest {
 
     HTTPRequest parse(const std::string &request);
 };
-void handleRequest(const int client_fd);
+bool handleRequest(const int client_fd);
 void handleEndpoints(const HTTPRequest& request , std::string& response);
