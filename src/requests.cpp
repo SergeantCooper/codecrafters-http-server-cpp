@@ -43,8 +43,16 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
                                     "Content-Type: text/plain\r\n"
                                     "Content-Length: {}\r\n", echoStr.size());
 
-            if(request.content_encodings.size() && request.content_encodings.front() == "gzip")
-                response += "Content-Encoding: " + request.content_encodings.front() + "\r\n";
+
+            for(const auto& schemes : request.content_encodings)
+            {
+                if(schemes == "gzip")
+                {
+                    response += "Content-Encoding: " + schemes + "\r\n";
+                    break;
+                }
+            }
+
             response += "\r\n";
             response += echoStr;
         }
@@ -56,8 +64,15 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
                                     "Content-Type: text/plain\r\n"
                                     "Content-Length: {}\r\n", userAgent.size());
 
-            if(request.content_encodings.size() && request.content_encodings.front() == "gzip")
-                response += "Content-Encoding: " + request.content_encodings.front() + "\r\n";
+            for(const auto& schemes : request.content_encodings)
+            {
+                if(schemes == "gzip")
+                {
+                    response += "Content-Encoding: " + schemes + "\r\n";
+                    break;
+                }
+            }
+
             response += "\r\n";
             response += userAgent;
         }
@@ -78,8 +93,15 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
                                         "Content-Type: application/octet-stream\r\n"
                                         "Content-Length: {}\r\n", fileData.size());
 
-                if(request.content_encodings.size() && request.content_encodings.front() == "gzip")
-                    response += "Content-Encoding: " + request.content_encodings.front() + "\r\n";
+                for(const auto& schemes : request.content_encodings)
+                {
+                    if(schemes == "gzip")
+                    {
+                        response += "Content-Encoding: " + schemes + "\r\n";
+                        break;
+                    }
+                }
+
                 response += "\r\n";
                 response += fileData;
             }
