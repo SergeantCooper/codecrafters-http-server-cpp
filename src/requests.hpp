@@ -1,7 +1,21 @@
 #pragma once
 
 #include <string>
-#include <vector>
 
+struct HTTPRequest {
+    std::string method;
+    std::string target;
+    std::string version;
+
+    std::string host;
+    std::string user_agent;
+    std::string accept;
+    std::string content_type;
+    size_t content_length;
+
+    std::string requestBody;
+
+    HTTPRequest parse(const std::string &request);
+};
 void handleRequest(const int client_fd);
-void handleEndpoints(const std::string &url, const std::vector<std::string>& requestData ,std::string& response);
+void handleEndpoints(const HTTPRequest& request , std::string& response);
