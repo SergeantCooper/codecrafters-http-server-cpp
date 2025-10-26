@@ -16,6 +16,7 @@ struct HTTPRequest {
     std::string content_type;
     std::vector<std::string> content_encodings;
     size_t content_length;
+    std::string connection;
 
     std::string requestBody;
 

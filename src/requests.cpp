@@ -69,6 +69,9 @@ bool handleRequest(const int client_fd)
     handleEndpoints(http_request, response);
     write(client_fd, response.data(), response.size());
 
+    if(http_request.connection == "close")
+        return false;
+
     return true;
 }
 
@@ -77,6 +80,7 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
     const std::string& target = request.target;
 
     bool gzipCompressed = false;
+    bool closeConnection = request.connection == "close";
 
     for(const auto& schemes : request.content_encodings)
     {
@@ -90,7 +94,11 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
     if(request.method == "GET")
     {
         if(target == "/")
+        {
             response = "HTTP/1.1 200 OK\r\n\r\n";
+            if(closeConnection)
+                response += "Connection: close\r\n";
+        }
         else if(target.find("/echo/") != std::string::npos)
         {
             std::string echoStr = target.substr(target.rfind("/") + 1);
@@ -106,12 +114,18 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
 
                 response += "Content-Encoding: " + std::string("gzip") + std::string("\r\n");
                 response += "Content-Length: " + std::to_string(compressed.size()) + "\r\n";
+
+                if(closeConnection)
+                    response += "Connection: close\r\n";
+
                 response += "\r\n";
                 response += std::string(reinterpret_cast<char*>(compressed.data()), compressed.size());
             }
             else
             {
                 response += "Content-Length: " + std::to_string(echoStr.size()) + "\r\n";
+                if(closeConnection)
+                    response += "Connection: close\r\n";
                 response += "\r\n";
                 response += echoStr;
             }
@@ -131,12 +145,16 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
 
                 response += "Content-Encoding: " + std::string("gzip") + std::string("\r\n");
                 response += "Content-Length: " + std::to_string(compressed.size()) + "\r\n";
+                if(closeConnection)
+                    response += "Connection: close\r\n";
                 response += "\r\n";
                 response += std::string(reinterpret_cast<char*>(compressed.data()), compressed.size());
             }
             else
             {
                 response += "Content-Length: " + std::to_string(userAgent.size()) + "\r\n";
+                if(closeConnection)
+                    response += "Connection: close\r\n";
                 response += "\r\n";
                 response += userAgent;
             }
@@ -164,12 +182,16 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
 
                     response += "Content-Encoding: " + std::string("gzip") + std::string("\r\n");
                     response += "Content-Length: " + std::to_string(compressed.size()) + "\r\n";
+                    if(closeConnection)
+                        response += "Connection: close\r\n";
                     response += "\r\n";
                     response += std::string(reinterpret_cast<char*>(compressed.data()), compressed.size());
                 }
                 else
                 {
                     response += "Content-Length: " + std::to_string(fileSize) + "\r\n";
+                    if(closeConnection)
+                        response += "Connection: close\r\n";
                     response += "\r\n";
                     response += fileData;
                 }
@@ -186,6 +208,8 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
                 std::ofstream file(fileName);
                 file.write(request.requestBody.data(), request.requestBody.size());
                 response = "HTTP/1.1 201 Created\r\n\r\n";
+                if(closeConnection)
+                    response += "Connection: close\r\n";
             }
         }
     }
@@ -236,6 +260,10 @@ HTTPRequest HTTPRequest::parse(const std::string &request)
             {
                 http_request.content_encodings.push_back(std::move(elem));
             }
+        }
+        else if(header_line.find("Connection: ") == 0)
+        {
+            http_request.connection = header_line.substr(12);
         }
 
         pos = line_end + 2;
