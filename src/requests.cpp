@@ -5,6 +5,8 @@
 #include <netdb.h>
 #include <unistd.h>
 #include <fstream>
+#include <algorithm>
+#include <sstream>
 
 #include "requests.hpp"
 
@@ -38,20 +40,26 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
             std::string echoStr = target.substr(target.rfind("/") + 1);
 
             response = std::format("HTTP/1.1 200 OK\r\n"
-                                   "Content-Type: text/plain\r\n"
-                                   "Content-Length: {}\r\n"
-                                   "\r\n"
-                                   "{}", echoStr.size(), echoStr);
+                                    "Content-Type: text/plain\r\n"
+                                    "Content-Length: {}\r\n", echoStr.size());
+
+            if(request.content_encodings.size() && request.content_encodings.front() == "gzip")
+                response += "Content-Encoding: " + request.content_encodings.front() + "\r\n";
+            response += "\r\n";
+            response += echoStr;
         }
         else if(target == "/user-agent")
         {
             const std::string& userAgent = request.user_agent;
 
             response = std::format("HTTP/1.1 200 OK\r\n"
-                                   "Content-Type: text/plain\r\n"
-                                   "Content-Length: {}\r\n"
-                                   "\r\n"
-                                   "{}", userAgent.size(), userAgent);
+                                    "Content-Type: text/plain\r\n"
+                                    "Content-Length: {}\r\n", userAgent.size());
+
+            if(request.content_encodings.size() && request.content_encodings.front() == "gzip")
+                response += "Content-Encoding: " + request.content_encodings.front() + "\r\n";
+            response += "\r\n";
+            response += userAgent;
         }
         else if(target.find("/files/") != std::string::npos)
         {
@@ -64,11 +72,16 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
                 std::string fileData;
                 fileData.resize(fileSize);
                 file.read(fileData.data(), fileSize);
+
+
                 response = std::format("HTTP/1.1 200 OK\r\n"
-                                       "Content-Type: application/octet-stream\r\n"
-                                       "Content-Length: {}\r\n"
-                                       "\r\n"
-                                       "{}", fileSize, fileData);
+                                        "Content-Type: application/octet-stream\r\n"
+                                        "Content-Length: {}\r\n", fileData.size());
+
+                if(request.content_encodings.size() && request.content_encodings.front() == "gzip")
+                    response += "Content-Encoding: " + request.content_encodings.front() + "\r\n";
+                response += "\r\n";
+                response += fileData;
             }
         }
     }
@@ -120,6 +133,18 @@ HTTPRequest HTTPRequest::parse(const std::string &request)
         else if(header_line.find("Content-Length: ") == 0)
         {
             http_request.content_length = stoi(header_line.substr(16));
+        }
+        else if(header_line.find("Accept-Encoding: ") == 0)
+        {
+            std::string encodings = header_line.substr(17);
+            std::string cleaned_encodings;
+            std::ranges::remove_copy(encodings, std::back_inserter(cleaned_encodings), ' ');
+            std::stringstream ss(cleaned_encodings);
+            std::string elem;
+            while(std::getline(ss, elem, ','))
+            {
+                http_request.content_encodings.push_back(std::move(elem));
+            }
         }
 
         pos = line_end + 2;

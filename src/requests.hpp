@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 struct HTTPRequest {
     std::string method;
@@ -11,6 +12,7 @@ struct HTTPRequest {
     std::string user_agent;
     std::string accept;
     std::string content_type;
+    std::vector<std::string> content_encodings;
     size_t content_length;
 
     std::string requestBody;
