@@ -5,6 +5,7 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <filesystem>
 #include "requests.hpp"
 
 int main(int argc, char **argv) {
@@ -12,11 +13,15 @@ int main(int argc, char **argv) {
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
 
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
-    std::cout << "Logs from your program will appear here!\n";
+    if(argc > 2)
+    {
+        if(std::string(argv[1]) == "--directory")
+        {
+            std::string dirPath(argv[argc-1]);
+            std::filesystem::current_path(dirPath);
+        }
+    }
 
-    // TODO: Uncomment the code below to pass the first stage
-    //
     int server_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (server_fd < 0) {
     std::cerr << "Failed to create server socket\n";

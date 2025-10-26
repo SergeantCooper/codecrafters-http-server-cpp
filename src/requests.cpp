@@ -5,6 +5,7 @@
 #include <netdb.h>
 #include <unistd.h>
 #include <vector>
+#include <fstream>
 
 #include "requests.hpp"
 
@@ -43,8 +44,6 @@ void handleRequest(const int client_fd)
         handleEndpoints(url, requestData, response);
         write(client_fd, response.data(), response.size());
     }
-
-    close(client_fd);
 }
 
 void handleEndpoints(const std::string &url, const std::vector<std::string>& requestData ,std::string& response)
@@ -71,6 +70,28 @@ void handleEndpoints(const std::string &url, const std::vector<std::string>& req
                                "Content-Length: {}\r\n"
                                "\r\n"
                                "{}", userAgent.size(), userAgent);
+    }
+    else if(url.find("/files/") != std::string::npos)
+    {
+        std::string fileName = url.substr(url.rfind("/") + 1);
+        std::ifstream file(fileName, std::ios::ate);
+        if(file.is_open())
+        {
+            size_t fileSize = file.tellg();
+            file.seekg(0, std::ios::beg);
+            std::string fileData;
+            fileData.resize(fileSize);
+            file.read(fileData.data(), fileSize);
+            response = std::format("HTTP/1.1 200 OK\r\n"
+                                   "Content-Type: application/octet-stream\r\n"
+                                   "Content-Length: {}\r\n"
+                                   "\r\n"
+                                   "{}", fileSize, fileData);
+        }
+        else
+        {
+            response = "HTTP/1.1 404 Not Found\r\n\r\n";
+        }
     }
     else
     {
