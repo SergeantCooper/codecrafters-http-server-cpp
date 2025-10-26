@@ -1,4 +1,3 @@
-#include <format>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
@@ -7,8 +6,50 @@
 #include <fstream>
 #include <algorithm>
 #include <sstream>
+#include <zlib.h>
 
 #include "requests.hpp"
+
+static int compressZlib(const std::vector<byte> &source, std::vector<byte> &destination)
+{
+    z_stream stream{};
+    stream.next_in = const_cast<Bytef *>(source.data());
+    stream.avail_in = source.size();
+
+    int ret = deflateInit2(&stream,
+                           Z_BEST_COMPRESSION, // Compression level
+                           Z_DEFLATED,
+                           15 + 16,            // 15 = windowBits, +16 = GZIP format
+                           8,                  // Memory level
+                           Z_DEFAULT_STRATEGY);
+
+    if (ret != Z_OK)
+        return ret;
+
+    // Reserve initial space
+    destination.clear();
+    destination.resize(16384);
+
+    do {
+        // If we run out of space, extend the buffer
+        if (stream.total_out >= destination.size())
+            destination.resize(destination.size() * 2);
+
+        stream.next_out = destination.data() + stream.total_out;
+        stream.avail_out = destination.size() - stream.total_out;
+
+        ret = deflate(&stream, stream.avail_in ? Z_NO_FLUSH : Z_FINISH);
+    } while (ret == Z_OK);
+
+    if (ret != Z_STREAM_END) {
+        deflateEnd(&stream);
+        return Z_BUF_ERROR;
+    }
+
+    destination.resize(stream.total_out); // Trim to actual size
+    deflateEnd(&stream);
+    return Z_OK;
+}
 
 void handleRequest(const int client_fd)
 {
@@ -31,6 +72,17 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
 {
     const std::string& target = request.target;
 
+    bool gzipCompressed = false;
+
+    for(const auto& schemes : request.content_encodings)
+    {
+        if(schemes == "gzip")
+        {
+            gzipCompressed = true;
+            break;
+        }
+    }
+
     if(request.method == "GET")
     {
         if(target == "/")
@@ -39,42 +91,51 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
         {
             std::string echoStr = target.substr(target.rfind("/") + 1);
 
-            response = std::format("HTTP/1.1 200 OK\r\n"
-                                    "Content-Type: text/plain\r\n"
-                                    "Content-Length: {}\r\n", echoStr.size());
+            response = "HTTP/1.1 200 OK\r\n"
+                       "Content-Type: text/plain\r\n";
 
-
-            for(const auto& schemes : request.content_encodings)
+            if(gzipCompressed)
             {
-                if(schemes == "gzip")
-                {
-                    response += "Content-Encoding: " + schemes + "\r\n";
-                    break;
-                }
-            }
+                std::vector<byte> source(echoStr.begin(), echoStr.end());
+                std::vector<byte> compressed;
+                compressZlib(source, compressed);
 
-            response += "\r\n";
-            response += echoStr;
+                response += "Content-Encoding: " + std::string("gzip") + std::string("\r\n");
+                response += "Content-Length: " + std::to_string(compressed.size()) + "\r\n";
+                response += "\r\n";
+                response += std::string(reinterpret_cast<char*>(compressed.data()), compressed.size());
+            }
+            else
+            {
+                response += "Content-Length: " + std::to_string(echoStr.size()) + "\r\n";
+                response += "\r\n";
+                response += echoStr;
+            }
         }
         else if(target == "/user-agent")
         {
             const std::string& userAgent = request.user_agent;
 
-            response = std::format("HTTP/1.1 200 OK\r\n"
-                                    "Content-Type: text/plain\r\n"
-                                    "Content-Length: {}\r\n", userAgent.size());
+            response = "HTTP/1.1 200 OK\r\n"
+                       "Content-Type: text/plain\r\n";
 
-            for(const auto& schemes : request.content_encodings)
+            if(gzipCompressed)
             {
-                if(schemes == "gzip")
-                {
-                    response += "Content-Encoding: " + schemes + "\r\n";
-                    break;
-                }
-            }
+                std::vector<byte> source(userAgent.begin(), userAgent.end());
+                std::vector<byte> compressed;
+                compressZlib(source, compressed);
 
-            response += "\r\n";
-            response += userAgent;
+                response += "Content-Encoding: " + std::string("gzip") + std::string("\r\n");
+                response += "Content-Length: " + std::to_string(compressed.size()) + "\r\n";
+                response += "\r\n";
+                response += std::string(reinterpret_cast<char*>(compressed.data()), compressed.size());
+            }
+            else
+            {
+                response += "Content-Length: " + std::to_string(userAgent.size()) + "\r\n";
+                response += "\r\n";
+                response += userAgent;
+            }
         }
         else if(target.find("/files/") != std::string::npos)
         {
@@ -88,22 +149,26 @@ void handleEndpoints(const HTTPRequest& request , std::string& response)
                 fileData.resize(fileSize);
                 file.read(fileData.data(), fileSize);
 
+                response = "HTTP/1.1 200 OK\r\n"
+                           "Content-Type: application/octet-stream\r\n";
 
-                response = std::format("HTTP/1.1 200 OK\r\n"
-                                        "Content-Type: application/octet-stream\r\n"
-                                        "Content-Length: {}\r\n", fileData.size());
-
-                for(const auto& schemes : request.content_encodings)
+                if(gzipCompressed)
                 {
-                    if(schemes == "gzip")
-                    {
-                        response += "Content-Encoding: " + schemes + "\r\n";
-                        break;
-                    }
-                }
+                    std::vector<byte> source(fileData.begin(), fileData.end());
+                    std::vector<byte> compressed;
+                    compressZlib(source, compressed);
 
-                response += "\r\n";
-                response += fileData;
+                    response += "Content-Encoding: " + std::string("gzip") + std::string("\r\n");
+                    response += "Content-Length: " + std::to_string(compressed.size()) + "\r\n";
+                    response += "\r\n";
+                    response += std::string(reinterpret_cast<char*>(compressed.data()), compressed.size());
+                }
+                else
+                {
+                    response += "Content-Length: " + std::to_string(fileSize) + "\r\n";
+                    response += "\r\n";
+                    response += fileData;
+                }
             }
         }
     }

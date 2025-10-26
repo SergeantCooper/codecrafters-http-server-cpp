@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+using byte = unsigned char;
+
 struct HTTPRequest {
     std::string method;
     std::string target;
