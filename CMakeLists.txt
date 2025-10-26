@@ -11,7 +11,7 @@ find_package(Threads REQUIRED)
 find_package(ZLIB REQUIRED)
 
 add_executable(http-server ${SOURCE_FILES}
-    src/endpoint.cpp
-    src/endpoints.hpp)
+    src/requests.cpp
+    src/requests.hpp)
 
 target_link_libraries(http-server PRIVATE Threads::Threads ZLIB::ZLIB)
